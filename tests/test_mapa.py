@@ -369,29 +369,31 @@ def test_o_destaque_aproxima_mas_nao_perde_o_contexto() -> None:
     assert largura_foco < (limites[2] - limites[0]), "não aproximou"
 
 
-def test_o_foco_nao_sai_do_recorte() -> None:
-    """Município de borda puxaria o enquadramento para fora do estado.
-
-    Fora dali não há dado nenhum: sobraria oceano, ou território vizinho em
-    branco fingindo ser 'sem dado'.
-    """
+def test_o_foco_quase_nao_sai_do_recorte() -> None:
+    """Município de borda puxaria o enquadramento para fora do estado; sai só
+    o bastante pra ele não colar na beirada (core 0.24.0, etiqueta cortada)."""
     pe = geo.municipios("PE")
     limites, _ = mapa.limites_uteis(pe)
 
-    for nome in ("Petrolina", "Recife", "Afrânio"):
+    for nome in ("Petrolina", "Recife", "Afrânio", "Goiana"):
         alvo = pe[pe["nome_mun"] == nome]
         if alvo.empty:
             continue
-        f = mapa.enquadrar_foco(limites, tuple(alvo.total_bounds))
-        # Tolerância porque o grampo encosta exatamente na borda, e aí a
-        # comparação vira ruído de ponto flutuante.
-        folga = 1e-9
-        assert limites[0] - folga <= f[0] and f[2] <= limites[2] + folga, (
+        a = tuple(alvo.total_bounds)
+        f = mapa.enquadrar_foco(limites, a)
+        lx, ly = f[2] - f[0], f[3] - f[1]
+        sobra_x, sobra_y = 0.2 * lx + 1e-9, 0.2 * ly + 1e-9
+        assert limites[0] - sobra_x <= f[0] and f[2] <= limites[2] + sobra_x, (
             f"{nome} vazou na horizontal"
         )
-        assert limites[1] - folga <= f[1] and f[3] <= limites[3] + folga, (
+        assert limites[1] - sobra_y <= f[1] and f[3] <= limites[3] + sobra_y, (
             f"{nome} vazou na vertical"
         )
+        ax = (a[0] + a[2]) / 2
+        if lx < limites[2] - limites[0]:
+            assert f[0] + 0.2 * lx - 1e-9 <= ax <= f[2] - 0.2 * lx + 1e-9, (
+                f"{nome} colou na beirada"
+            )
 
 
 def test_municipio_maior_que_o_estado_nao_estoura_o_foco() -> None:

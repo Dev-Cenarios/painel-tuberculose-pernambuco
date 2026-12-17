@@ -274,3 +274,13 @@ def test_escopo_do_ranking_e_valido_em_toda_a_navegacao() -> None:
         passo()
         # Não pode levantar — era exatamente aqui que estourava.
         Escopo(nav.doenca, nav.ano, estado.nivel_agregado(nav.nivel), uf=nav.uf)
+
+
+def test_elos_da_trilha_saem_do_municipio() -> None:
+    nav = Navegacao(ano=2024)
+    nav.entrar_municipio("261160", nome="Recife")
+    nav.ir_para_micro("Metropolitana", "I")
+    assert (nav.nivel, nav.mun, nav.macro, nav.micro, nav.recorte) == ("UF", None, "Metropolitana", "I", "MUN")
+    nav.entrar_municipio("261160", nome="Recife")
+    nav.ir_para_macro("Metropolitana")
+    assert (nav.nivel, nav.mun, nav.macro, nav.micro, nav.recorte) == ("UF", None, "Metropolitana", None, "MICRO")

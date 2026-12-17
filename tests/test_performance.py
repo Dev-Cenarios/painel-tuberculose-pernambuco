@@ -72,40 +72,31 @@ def test_o_teto_de_payload_do_mapa_continua_existindo() -> None:
     )
 
 
-def test_a_epicurva_numa_consulta_da_o_mesmo_que_ano_a_ano() -> None:
-    """A epicurva lê os dez anos de uma vez desde 30/set/2026.
-
-    Antes montava ano a ano, e cada ano custava duas leituras do `_cache_ts`
-    mais duas do `incidence` quando o recorte era uma região — quarenta
-    consultas para desenhar uma linha de contagem. Medido alternando as duas
-    implementações no mesmo processo, caiu de 201 para 29 ms em PE.
-
-    Trocar um laço por uma consulta agregada é o tipo de mudança que acerta o
-    total e erra a distribuição sem ninguém ver. Por isso o teste compara mês
-    a mês, e a conta antiga continua escrita aqui.
-    """
-    from dataclasses import replace
-
-    import pandas as pd
-
-    from src.data import canal, leitura
+def test_a_epicurva_soma_os_casos_novos_do_card() -> None:
+    """A epicurva lê a série mensal do Boletim desde dez/2026, a mesma dos cards:
+    os meses de cada ano somam os casos novos do ano."""
+    from src.data import canal, indicadores
     from src.data.escopo import Escopo
 
     esc = Escopo("TUBERCULOSE", 2024, "UF", uf="PE")
-    primeiro = 2024 - 4
+    epi = canal.epicurva(esc, ano_min=2020).groupby("ano")["casos"].sum()
+    anual = indicadores.serie().set_index("ano")["casos"]
+    assert (epi - anual.reindex(epi.index)).abs().max() == 0
+    assert len(epi) == 5
 
-    partes = []
-    for ano in range(primeiro, esc.ano + 1):
-        serie = leitura.serie_dupla(replace(esc, ano=ano), "meses")
-        if not serie.empty:
-            partes.append(serie.assign(ano=ano))
-    ano_a_ano = pd.concat(partes, ignore_index=True)[["ano", "mes", "casos"]]
 
-    de_uma_vez = canal.epicurva(esc, ano_min=primeiro)[["ano", "mes", "casos"]]
 
-    juntos = ano_a_ano.merge(
-        de_uma_vez, on=["ano", "mes"], how="outer", suffixes=("_laco", "_agregada")
-    )
-    assert len(juntos) == len(ano_a_ano), "a consulta agregada perdeu ou criou meses"
-    divergem = juntos[juntos["casos_laco"] != juntos["casos_agregada"]]
-    assert divergem.empty, f"meses com contagem diferente:\n{divergem}"
+def test_threads_nao_trocam_resultado_na_conexao() -> None:
+    """O aquecimento roda numa thread e a sessão noutra; na VM, com a conexão
+    única, o `fetchdf()` de uma voltava `None` (16/dez/2026)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from src.data import indicadores
+
+    def ler(ano: int) -> float:
+        indicadores._tabela.cache_clear()
+        return float(indicadores._tabela(ano)["casos"].sum())
+
+    with ThreadPoolExecutor(8) as ex:
+        totais = list(ex.map(ler, [2023, 2024] * 20))
+    assert set(totais) == {5372.0, 5285.0}

@@ -173,6 +173,17 @@ class Navegacao:
         self.micro = str(micro).strip()
         self.recorte = "MUN"
 
+    def ir_para_macro(self, macro: str) -> None:
+        """Elo da trilha: sai do município e mostra as regiões da macro."""
+        self.reset()
+        self.entrar_macro(macro)
+
+    def ir_para_micro(self, macro: str, micro: str) -> None:
+        """Elo da trilha: sai do município e mostra os municípios da região."""
+        self.reset()
+        self.entrar_macro(macro)
+        self.entrar_micro(micro)
+
     # -- volta --------------------------------------------------------------
 
     def voltar(self) -> None:

@@ -35,6 +35,7 @@ CONTRATO = (
     "TITULO",
     "LAYOUT_KPI",
     "FRACAO_KPI",
+    "DEPENDE_DE_DESFECHO",
     "METRICAS_MAPA",
     "BOM_SE_CAI",
     "TAXAS",

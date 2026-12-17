@@ -41,17 +41,17 @@ async def main(url: str) -> None:
 
         await foto("painel.png", 60)
 
-        # Uma macrorregião aberta pelo clique no mapa (Metropolitana).
-        quadro = next(f for f in pagina.frames if "mapa_deck" in (f.url or ""))
-        xy = await quadro.evaluate(
-            "() => window.__mapa.getViewports()[0].project([-35.1, -8.0])"
-        )
-        iframe = await pagina.query_selector('iframe[src*="mapa_deck"]')
-        caixa = await iframe.bounding_box()
-        await pagina.mouse.click(caixa["x"] + xy[0], caixa["y"] + xy[1])
-        await pagina.wait_for_timeout(9_000)
+        # município aberto pelo endereço, que guarda a tela desde dez/2026
+        await pagina.goto(url.rstrip("/") + "/?ano=2024&metrica=incid&mun=261160",
+                          wait_until="networkidle", timeout=120_000)
+        await pagina.wait_for_timeout(10_000)
         await foto("recorte.png", 60)
-        await foto("topicos.png", 1650)
+        topo = await pagina.evaluate(
+            "() => { const m = document.querySelector('[data-testid=\"stMain\"]');"
+            " const t = [...document.querySelectorAll('p,div')].find(e => e.textContent.trim() === 'Tópicos de interesse');"
+            " return t ? t.getBoundingClientRect().top + m.scrollTop - 40 : 1650; }"
+        )
+        await foto("topicos.png", int(topo))
         await navegador.close()
 
 

@@ -13,6 +13,8 @@ __pycache__/
 # Nada disso roda em produção.
 tests/
 scripts/
+!scripts/cache_componentes.py
+!scripts/tema_padrao_claro.py
 docs/
 .pytest_cache/
 

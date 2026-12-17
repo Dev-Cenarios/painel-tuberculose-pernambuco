@@ -1,3 +1,4 @@
+# Abre claro (scripts/tema_padrao_claro.py); o escuro é pelo botão sol/lua.
 [theme]
 base = "light"
 backgroundColor = "#FFFFFF"

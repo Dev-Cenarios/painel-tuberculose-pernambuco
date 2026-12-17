@@ -64,7 +64,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from . import leitura
+from . import indicadores
 from .escopo import Escopo
 
 #: Primeiro ano da epicurva. É o começo da série do SINAN nesta extração —
@@ -102,16 +102,16 @@ class Canal:
         return self.atual.empty or self.faixa.empty
 
 
+def _muns(esc: Escopo) -> tuple[str, ...] | None:
+    if esc.nivel == "MUN":
+        return (esc.mun,)
+    return esc.municipios
+
+
 def _incidencia_mensal(esc: Escopo, ano: int) -> pd.DataFrame:
-    """Incidência por 100 mil em cada mês de ``ano``, no escopo dado.
-
-    Sai de `leitura.serie_dupla`, que já traz `casos` e `incid` do
-    ``_cache_ts`` — **a mesma fonte dos KPIs**, para a linha do gráfico e o
-    card não divergirem como divergiram no painel nacional.
-    """
-    from dataclasses import replace
-
-    return leitura.serie_dupla(replace(esc, ano=ano), "meses")
+    """Incidência por 100 mil em cada mês de ``ano``, em casos novos do Boletim
+    (a mesma fonte dos cards)."""
+    return indicadores.mensal(ano, _muns(esc))
 
 
 def montar(
@@ -119,7 +119,7 @@ def montar(
 ) -> Canal:
     """Monta o canal endêmico do ano de ``esc``.
 
-    Funciona em qualquer escopo que o ``_cache_ts`` cubra — UF e município.
+    Funciona em qualquer escopo: estado, região, macro e município.
     Num município pequeno a taxa mensal por 100 mil oscila muito; o gráfico
     continua honesto, só mais ruidoso.
 
@@ -217,14 +217,12 @@ def epicurva(esc: Escopo, ano_min: int | None = None) -> pd.DataFrame:
     leitura principal é "a incidência subiu desde 2020", esconder 2020 a 2023
     apagaria justamente o que ele tem a dizer.
 
-    Só Recife inteiro, pelo mesmo motivo do canal: o ``_cache_ts`` não desce a
-    bairro.
+    Casos novos do Boletim, mês de diagnóstico.
     """
     primeiro = ano_min if ano_min is not None else _ANO_MIN
-    try:
-        tudo = leitura.serie_mensal_casos(esc, primeiro, esc.ano)
-    except FileNotFoundError:
-        return pd.DataFrame(columns=["ano_mes", "ano", "mes", "casos"])
+    partes = [indicadores.mensal(a, _muns(esc)).assign(ano=a) for a in range(primeiro, esc.ano + 1)]
+    partes = [p for p in partes if not p.empty]
+    tudo = pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
 
     if tudo.empty:
         return pd.DataFrame(columns=["ano_mes", "ano", "mes", "casos"])

@@ -11,8 +11,9 @@ docs/inventario-funcionalidades.md:
 from __future__ import annotations
 
 # --- Superfícies -----------------------------------------------------------
-RAIO_CARD = "18px"
 RAIO_PAINEL = "14px"
+# Um raio só, como no hansepe; o alias fica porque regras o citam.
+RAIO_CARD = RAIO_PAINEL
 RAIO_PILL = "999px"
 
 BORDA = "1px solid color-mix(in srgb, currentColor 14%, transparent)"
@@ -91,3 +92,5 @@ PAGINA_LADOS_ESTREITO = "16px"
 ALTURA_MIN_MAPA = "520px"
 ALTURA_MIN_PAINEL = "560px"
 
+# --- Gráficos --------------------------------------------------------------
+TOOLTIP_FUNDO = "rgba(17,24,39,.96)"

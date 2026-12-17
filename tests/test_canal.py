@@ -111,9 +111,11 @@ def test_meses_fora_traz_os_dois_lados(canal_2023) -> None:
 
 
 def test_primeiro_ano_do_dado_nao_estoura() -> None:
-    """Em 2010 não há três anos anteriores. O gráfico ainda tem o que mostrar —
-    a linha do ano —, e a faixa simplesmente não existe."""
-    esc = Escopo("TUBERCULOSE", 2010, "UF", uf="PE")
+    """No primeiro ano da série não há anos anteriores. O gráfico ainda tem o
+    que mostrar — a linha do ano —, e a faixa simplesmente não existe."""
+    from src.data import indicadores
+
+    esc = Escopo("TUBERCULOSE", int(indicadores._mensal_bruto()["ano"].min()), "UF", uf="PE")
     c = canal.montar(esc)
     assert len(c.atual) == 12
     assert c.anos == ()

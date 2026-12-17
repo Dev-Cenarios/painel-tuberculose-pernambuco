@@ -25,6 +25,13 @@ COPY requirements.lock.txt .
 COPY vendor/ vendor/
 RUN pip install --no-cache-dir -r requirements.lock.txt
 
+# JS de componente com prazo de cache: sem isto cada gráfico baixava o ECharts
+COPY scripts/cache_componentes.py /tmp/
+RUN python /tmp/cache_componentes.py && rm /tmp/cache_componentes.py
+# abre claro mesmo com o sistema escuro; o botão sol/lua troca
+COPY scripts/tema_padrao_claro.py /tmp/
+RUN python /tmp/tema_padrao_claro.py && rm /tmp/tema_padrao_claro.py
+
 COPY app.py .
 COPY src/ src/
 COPY assets/ assets/

@@ -1,4 +1,27 @@
-# Performance
+<p align="center">
+  <a href="../README.md"><img src="../assets/cenarios_logo.webp" alt="Cenários+" height="44"></a>
+</p>
+
+<h1 align="center">Performance</h1>
+
+<p align="center">
+  <sub><a href="../README.md">Painel de Monitoramento da Tuberculose · Pernambuco</a></sub>
+</p>
+
+---
+
+## Sumário
+
+1. [O alvo](#1-o-alvo)
+2. [Quanto custa cada leitura](#2-quanto-custa-cada-leitura)
+3. [O que sobrou de caro: o canal endêmico](#3-o-que-sobrou-de-caro-o-canal-endêmico)
+4. [A epicurva numa consulta só: 30/set/2026](#4-a-epicurva-numa-consulta-só-30set2026)
+5. [O mapa](#5-o-mapa)
+6. [O que a suíte prende](#6-o-que-a-suíte-prende)
+7. [O que não foi medido](#7-o-que-não-foi-medido)
+8. [Abertura, medida em 16/nov/2026](#8-abertura-medida-em-16nov2026)
+
+---
 
 Medido em 30/set/2026, com tuberculose, no `data/` deste painel, já com a
 janela de dez anos que entrou no mesmo dia. Reproduzir com:
@@ -12,7 +35,7 @@ mapa era `st.pydeck_chart` e os gráficos eram Altair. Desde 21/set os dois são
 componentes próprios (deck.gl e ECharts), e as medições precisavam ser
 refeitas.
 
-## O alvo
+## 1. O alvo
 
 **300 ms por interação.** É o tempo entre o clique e a tela nova: abaixo disso
 a resposta é percebida como imediata, e acima começa a parecer que travou.
@@ -20,10 +43,10 @@ a resposta é percebida como imediata, e acima começa a parecer que travou.
 Vale para a **primeira** vez. O `st.cache_data` guarda cada leitura por 24
 horas, então repetir o mesmo recorte custa quase nada.
 
-## Quanto custa cada leitura
+## 2. Quanto custa cada leitura
 
 Mediana de cinco execuções, em milissegundos, sem o cache do Streamlit, em
-2024 — o último ano fechado, que é onde o painel abre.
+2024, o último ano fechado, que é onde o painel abre.
 
 | Operação | PE | macrorregião | Recife |
 |---|---:|---:|---:|
@@ -39,14 +62,14 @@ Mediana de cinco execuções, em milissegundos, sem o cache do Streamlit, em
 
 A linha da epicurva já é a de depois da otimização de 30/set (abaixo); as
 demais foram medidas antes dela. Somar a coluna superestima o que o usuário
-espera — os leitores são cacheados separadamente e um clique não invalida
-todos —, mas serve de teto, e ele **passou a caber nos 300 ms** em PE e no
+espera (os leitores são cacheados separadamente e um clique não invalida
+todos), mas serve de teto, e ele **passou a caber nos 300 ms** em PE e no
 município.
 
-## O que sobrou de caro: o canal endêmico
+## 3. O que sobrou de caro: o canal endêmico
 
 Depois da otimização da epicurva, o item mais pesado é o `canal.montar`, com
-141 ms em PE e 235 numa macrorregião — mais que todos os outros leitores
+141 ms em PE e 235 numa macrorregião, mais que todos os outros leitores
 juntos. Ele monta os cinco anos de referência mais o corrente, um ano por
 consulta, e precisa da **incidência**, não só da contagem: aplicar a mesma
 correção exigiria trazer a população de todos os anos e recalcular a taxa, o
@@ -67,7 +90,7 @@ com **uma consulta por ano**.
 
 **Por que aqui custava mais que na hanseníase.** O `serie_mensal` daqui tira
 a população da região do `incidence`, e não do `_cache_ts`, porque este só tem
-linha para município com caso no mês — sem isso, a incidência de uma região
+linha para município com caso no mês, sem isso, a incidência de uma região
 sairia errada. Era uma consulta a mais por ano, multiplicada pelos dez, e é o
 que explica a epicurva custar 413 ms aqui contra 201 lá antes da correção.
 Depois dela as duas custam o mesmo: a consulta agregada nem busca população.
@@ -76,7 +99,7 @@ A macrorregião é o pior recorte porque lê a partição `MUN` com uma lista de
 municípios no `IN (...)`, pagando por vários onde o estado paga por um
 agregado pronto. É o preço de o escopo atravessar a tela inteira.
 
-## A epicurva numa consulta só — 30/set/2026
+## 4. A epicurva numa consulta só: 30/set/2026
 
 Ela montava a série **ano a ano**, e cada ano custava duas leituras do
 `_cache_ts` (uma para casos, outra para incidência) mais duas do `incidence`
@@ -84,7 +107,7 @@ quando o recorte é uma região. Dez anos numa macrorregião eram quarenta
 consultas para desenhar uma linha de contagem.
 
 Agora é uma consulta: a partição `ano` fica fora do caminho, o glob pega todos
-os anos e o `WHERE` recorta o intervalo. E só `casos` — a epicurva desenha
+os anos e o `WHERE` recorta o intervalo. E só `casos`, a epicurva desenha
 contagem, e trazer população para calcular uma incidência que ninguém usa era
 metade do custo.
 
@@ -106,7 +129,7 @@ distribuição sem ninguém ver.
 o que se lê é justamente a série inteira, e os arquivos de um mesmo nível têm
 o mesmo esquema.
 
-## O mapa
+## 5. O mapa
 
 | | |
 |---|---|
@@ -114,29 +137,29 @@ o mesmo esquema.
 | Montar o `deck` (geometria + cores + tooltip) | 221 ms |
 | Ler os valores do mapa | 3 ms |
 
-O teto de payload está preso por teste. Com 0,12 MB há folga larga — a malha
+O teto de payload está preso por teste. Com 0,12 MB há folga larga, a malha
 vem simplificada e as coordenadas arredondadas.
 
 Os 221 ms de montagem acontecem uma vez por recorte e ficam em cache. O clique
 que só muda a cor não paga isso: o componente interpola no navegador, sem
 refazer o deck.
 
-## O que a suíte prende
+## 6. O que a suíte prende
 
-`tests/test_performance.py` guarda o que mantém o tempo baixo, sem medir tempo
-— tempo varia com a máquina e o teste falharia por motivo errado:
+`tests/test_performance.py` guarda o que mantém o tempo baixo, sem medir tempo,
+tempo varia com a máquina e o teste falharia por motivo errado:
 
 - nenhuma variável do SINAN é lida duas vezes no mesmo `kpis.calcular`;
 - o teto de payload do mapa continua existindo.
 
-## O que não foi medido
+## 7. O que não foi medido
 
 - Vários usuários simultâneos.
 - O tempo de renderização no navegador, separado do tempo de servidor.
 
 ---
 
-## Abertura, medida em 16/nov/2026
+## 8. Abertura, medida em 16/nov/2026
 
 O chefe reclamou de lentidão "quando acessamos". Medido no endereço público,
 com o CPU do navegador freado em 4× (uma máquina comum, não esta):
@@ -163,13 +186,23 @@ processo) e aquecer a tela de abertura numa thread ao subir:
 ### O que foi tentado e não vale
 
 - **Subir o ECharts só quando o gráfico chega perto da tela.** Corta o JS
-  interpretado de 15,5 MB para 2,7 MB — e mesmo assim ficou **mais lento**
+  interpretado de 15,5 MB para 2,7 MB, e mesmo assim ficou **mais lento**
   com CPU freado (8,7 s contra 6,9 s): o gráfico visível passa a esperar o
   observador e a busca do bundle, e o ganho de parse não paga essa espera.
 - **Bundle enxuto do ECharts** (470 kB em vez de 1 MB). Diferença medida:
-  nenhuma (6,4 s contra 6,3 s) — o navegador compila o arquivo uma vez e os
+  nenhuma (6,4 s contra 6,3 s), o navegador compila o arquivo uma vez e os
   outros 13 iframes reaproveitam. De quebra, o `simple` não traz o componente
   de título, e os nomes das variáveis nos tópicos somem.
 
 O que sobra no caminho crítico é o frontend do Streamlit (~2,6 s com CPU 4×)
-e o deck.gl do mapa — os dois fora do nosso alcance sem trocar de arquitetura.
+e o deck.gl do mapa, os dois fora do nosso alcance sem trocar de arquitetura.
+
+---
+
+<p align="center">
+  <a href="../README.md"><img src="../assets/cenarios_logo.webp" alt="Cenários+" height="28"></a><br>
+  <sub>
+    Programa Cenários · Universidade de Brasília ·
+    <a href="../README.md">voltar ao README</a>
+  </sub>
+</p>

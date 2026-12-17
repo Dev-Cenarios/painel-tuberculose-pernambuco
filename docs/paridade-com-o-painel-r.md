@@ -1,4 +1,23 @@
-# Diferenças em relação ao painel em R — canal endêmico
+<p align="center">
+  <a href="../README.md"><img src="../assets/cenarios_logo.webp" alt="Cenários+" height="44"></a>
+</p>
+
+<h1 align="center">Diferenças em relação ao painel em R</h1>
+
+<p align="center">
+  Canal endêmico<br>
+  <sub><a href="../README.md">Painel de Monitoramento da Tuberculose · Pernambuco</a></sub>
+</p>
+
+---
+
+## Sumário
+
+- [4. O gráfico histórico deles para em 2019: **em aberto**](#4-o-gráfico-histórico-deles-para-em-2019-em-aberto)
+- [5. Canal endêmico: qual população usar: **fechada: nós estamos certos**](#5-canal-endêmico-qual-população-usar-fechada-nós-estamos-certos)
+- [6. Quantos anos o canal endêmico usa: 5, e não 3: **decidida**](#6-quantos-anos-o-canal-endêmico-usa-5-e-não-3-decidida)
+
+---
 
 > **De onde vem este arquivo.** O registro completo das diferenças entre os
 > nossos painéis e o painel em R/Shiny da equipe parceira fica no RecifeTB,
@@ -12,7 +31,7 @@
 
 ---
 
-## 4. O gráfico histórico deles para em 2019 — **em aberto**
+## 4. O gráfico histórico deles para em 2019: **em aberto**
 
 O gráfico "Todos os anos" do painel em R tem **120 pontos**, de janeiro de
 2010 a dezembro de 2019, mesmo havendo dado até 2023.
@@ -27,7 +46,7 @@ mais fácil de herdar um defeito. Por isso a nossa série histórica vai até o
 
 ---
 
-## 5. Canal endêmico: qual população usar — **fechada: nós estamos certos**
+## 5. Canal endêmico: qual população usar: **fechada: nós estamos certos**
 
 | | Painel em R | Este painel |
 |---|---|---|
@@ -63,7 +82,7 @@ para 5 (veja a §6).
 
 ---
 
-## 6. Quantos anos o canal endêmico usa: 5, e não 3 — **decidida**
+## 6. Quantos anos o canal endêmico usa: 5, e não 3: **decidida**
 
 | | Painel em R | Este painel |
 |---|---:|---:|
@@ -109,3 +128,13 @@ Se um dia achar picos fora de época virar uma necessidade, **o gráfico
 precisa mudar**: por exemplo, uma faixa que leve a tendência em conta, ou uma
 comparação com o esperado de um modelo, em vez do quartil puro. Fica
 anotado, mas não virou tarefa.
+
+---
+
+<p align="center">
+  <a href="../README.md"><img src="../assets/cenarios_logo.webp" alt="Cenários+" height="28"></a><br>
+  <sub>
+    Programa Cenários · Universidade de Brasília ·
+    <a href="../README.md">voltar ao README</a>
+  </sub>
+</p>

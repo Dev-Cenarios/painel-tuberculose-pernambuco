@@ -117,6 +117,9 @@ def _canon(doenca: str) -> str:
 #: declara a própria cobertura, que é onde isso pertence.
 ANO_MAX = 2025
 
+# último ano com tratamento encerrado: cura, interrupção e Sankey param aqui
+ANO_MAX_DESFECHO = 2024
+
 #: Zika só tem registro a partir de 2016.
 
 

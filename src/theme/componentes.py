@@ -11,9 +11,7 @@ import base64
 from html import escape
 from pathlib import Path
 
-from . import cores
-
-from . import tokens
+from . import cores, tokens
 
 
 def css_base() -> str:
@@ -96,15 +94,27 @@ def css_base() -> str:
   position: relative;
   z-index: 1;
   display: flex;
-  gap: {tokens.GAP};
+  gap: 10px;
   align-items: center;
-  padding: {tokens.PADDING};
+  /* 10px e não `tokens.PADDING`: com os sete cards numa linha só, cada 2px
+     de folga vertical vira 4px na altura da faixa. */
+  padding: 10px 12px;
   min-width: 0;
 }}
+/* Subtítulo e variação na mesma linha: separados custavam uma linha a mais
+   em cada card, e é a altura da faixa inteira que paga. */
+.kpi-rodape {{
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}}
+.kpi-rodape .kpi-sub {{ margin-top: 0; }}
+.kpi-rodape .kpi-delta {{ margin-top: 0; white-space: nowrap; }}
 .kpi-accent {{
   flex: 0 0 auto;
   width: 9px;
-  height: 46px;
+  height: 38px;
   border-radius: {tokens.RAIO_PILL};
   background: var(--kpi-accent);
 }}
@@ -131,27 +141,47 @@ def css_base() -> str:
 }}
 .kpi-icon svg {{ width: 16px; height: 16px; }}
 .kpi-card:has(.kpi-icon) .kpi-title {{ padding-right: 34px; }}
-/* Uma linha, com reticências como último recurso.
+/* Duas linhas reservadas, em todos os cards.
    
-   Duas linhas era o desenho anterior, e existia porque o rótulo completo
-   ("Taxa de mortalidade (por 100 mil hab.)") não cabia em uma. A solução
-   passou a ser outra: `pack.rotulo_curto` encurta o **texto**, e aí uma linha
-   basta — os seis KPIs cabem numa faixa só, como no painel de origem, sem o
-   corte que lá transforma "Taxa de mortalidade" em "Taxa de mort...".
+   O desenho anterior era uma linha com reticências, e funcionava enquanto os
+   rótulos eram curtos. Em outubro a equipe parceira pediu "Taxa de detecção"
+   e "Taxa de detecção 0–14" no lugar de "Detecção": no card, "Detecção" ao
+   lado de "Casos novos" é ambíguo, porque os dois falam de detecção e só um é
+   taxa.
    
-   As reticências continuam declaradas para o caso de um rótulo novo passar do
-   tamanho: cortar é melhor que empurrar o valor para baixo e desalinhar a
-   faixa inteira. O nome completo vive no `title` do card. */
+   Com o rótulo novo, a conta ficou no limite: em 1366px — a largura mínima
+   que a documentação declara — "Taxa de detecção 0–14" pede exatamente os
+   196px disponíveis, e abaixo disso corta. Margem zero não é margem.
+   
+   A reserva é para **todos** os cards, e não só para quem quebra: com altura
+   de título variando entre cards, o valor de um fica mais baixo que o do
+   vizinho e a faixa desalinha. Custa 17px de altura na linha inteira, que é
+   o preço de caber.
+   
+   As reticências continuam, agora em duas linhas, para o caso de um rótulo
+   novo passar também desse tamanho. */
 .kpi-title {{
   font-size: {tokens.TEXTO_SM};
   font-weight: 700;
   opacity: .74;
   margin-bottom: 3px;
   line-height: 1.25;
-  min-height: 1.25em;
-  white-space: nowrap;
+  min-height: 2.5em;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}}
+/* No celular a faixa vira dois cards por linha, com 164px cada, e duas
+   linhas deixam de bastar: "Taxa de detecção 0–14" corta no meio. Três
+   linhas custam 18px por faixa de cards, que é barato perto de um rótulo
+   pela metade. */
+@media (max-width: 639px) {{
+  .kpi-title {{
+    -webkit-line-clamp: 3;
+    min-height: 3.75em;
+  }}
 }}
 /* O acento se ajusta ao tema sem media query. `prefers-color-scheme` segue o
    sistema operacional, e não o tema do Streamlit — com o app em claro e o
@@ -167,6 +197,8 @@ def css_base() -> str:
   line-height: 1.03;
   color: color-mix(in srgb, var(--kpi-accent) 72%, currentColor 28%);
 }}
+.kpi-linha-valor {{ display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }}
+.kpi-spark {{ flex: none; margin-bottom: 3px; opacity: .9; }}
 .kpi-sub {{
   font-size: {tokens.TEXTO_XS};
   opacity: .70;
@@ -181,8 +213,14 @@ def css_base() -> str:
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }}
 .kpi-delta {{ margin-top: 5px; font-size: {tokens.TEXTO_XS}; font-weight: 800; }}
-.kpi-bom  {{ color: {tokens.BOM}; }}
-.kpi-ruim {{ color: {tokens.RUIM}; }}
+/* 40% da cor do texto do tema misturada à cor da variação.
+   Cada uma tinha sido escolhida pensando num tema só: o verde dava 3,30:1
+   sobre o branco e o vermelho 2,85:1 sobre o fundo escuro, contra o mínimo
+   de 4,5:1 — são 12px em peso 800, longe da faixa de texto grande. Com a
+   mistura ficam 6,76 e 5,38 no pior caso de cada uma, e verde e vermelho
+   continuam distinguíveis entre si. */
+.kpi-bom  {{ color: color-mix(in srgb, {tokens.BOM} 60%, currentColor); }}
+.kpi-ruim {{ color: color-mix(in srgb, {tokens.RUIM} 60%, currentColor); }}
 .kpi-igual {{ opacity: {tokens.NEUTRO_OPACIDADE}; }}
 
 /* Movimento vive nos componentes, não aqui.
@@ -190,8 +228,8 @@ def css_base() -> str:
    Mapa (deck.gl) e gráficos (ECharts) são iframes com instância viva, e a
    transição entre dois estados acontece lá dentro — voo da câmera, cor
    interpolando, barra deslizando. O fade de entrada dos gráficos Vega e a
-   tentativa de animar o mapa por CSS saíram junto com o Altair (21/set/2026);
-   o histórico do que foi tentado está em `docs/mapa-clique.md`.
+   tentativa de animar o mapa por CSS saíram junto com o Altair;
+   o histórico do que foi tentado está em `../tbpe/docs/mapa-clique.md`.
 
    `prefers-reduced-motion` é respeitado nos dois lugares: aqui, no card de
    KPI; nos componentes, zerando a duração das transições (`mapa.js`,
@@ -235,13 +273,15 @@ def delta(
 
     diferenca = atual - anterior
     if abs(diferenca) < 1e-9:
-        return f'<div class="kpi-delta kpi-igual">≈ sem variação {escape(sufixo)}</div>'
+        igual = f"≈ sem variação {escape(sufixo)}".strip()
+        return f'<div class="kpi-delta kpi-igual">{igual}</div>'
 
     caiu = diferenca < 0
     classe = "kpi-bom" if caiu == bom_se_cai else "kpi-ruim"
     seta = "↓" if caiu else "↑"
     texto = formatar_decimal(abs(diferenca)) if taxa else formatar_inteiro(abs(diferenca))
-    return f'<div class="kpi-delta {classe}">{seta} {texto} {escape(sufixo)}</div>'
+    corpo = f"{seta} {texto} {escape(sufixo)}".strip()
+    return f'<div class="kpi-delta {classe}">{corpo}</div>'
 
 
 def kpi_card(
@@ -254,8 +294,11 @@ def kpi_card(
     selecionado: bool = False,
     ajuda: str = "",
     icone: str = "",
+    serie: list | None = None,
 ) -> str:
     """Card de KPI — indicador, e só.
+
+    ``serie`` são os valores dos últimos anos: viram uma linhazinha no canto.
 
     ``icone`` é o miolo de um SVG 24×24 (os ``<path>``), desenhado à direita
     num disco na cor da métrica — o painel de origem tem um por card e é
@@ -295,6 +338,10 @@ def kpi_card(
         else ""
     )
 
+    from cenarios_core.mapa import svg_minisserie
+
+    linha = svg_minisserie(serie, largura=64, altura=20, cor=cor) if serie else ""
+    linha = linha.replace("style='display:block;margin-top:6px'", "class='kpi-spark' aria-hidden='true'")
     return (
         f'<div class="{classes}" '
         f'style="--kpi-accent:{escape(cor)};'
@@ -304,8 +351,8 @@ def kpi_card(
         f'<div class="kpi-accent"></div>'
         f'<div class="kpi-text">'
         f'<div class="kpi-title">{escape(titulo)}</div>'
-        f'<div class="kpi-value">{escape(valor)}</div>'
-        f"{sub}{badge_delta}"
+        f'<div class="kpi-linha-valor"><div class="kpi-value">{escape(valor)}</div>{linha}</div>'
+        f'<div class="kpi-rodape">{sub}{badge_delta}</div>' 
         f"</div>{glifo}</div></div>"
     )
 
@@ -336,6 +383,63 @@ def css_layout() -> str:
    valha na barra recolhida; zerar explicitamente no estado fechado é o que de
    fato recupera o espaço. Medido: sem a segunda regra o conteúdo continua em
    66% da janela mesmo com a primeira aplicada. */
+/* Barra lateral: é onde os filtros moram desde dez/2026.
+
+   Largura presa só quando aberta. O Streamlit recolhe deslizando com
+   `transform: translateX(-100%)` e **mantém a largura inline** na seção: sem
+   zerar no estado fechado, o buraco de 300px fica na tela. Medido. */
+section[data-testid="stSidebar"][aria-expanded="true"] {{
+  width: 310px !important;
+  min-width: 310px !important;
+}}
+section[data-testid="stSidebar"][aria-expanded="false"] {{
+  width: 0 !important;
+  min-width: 0 !important;
+}}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
+  padding-top: {tokens.GAP};
+}}
+
+/* O cabeçalho do Streamlit é uma faixa branca opaca de 60px desenhada por
+   cima de tudo (z-index 999990), e o conteúdo começa aos 40px: os 20px de
+   cima da faixa de intro ficavam escondidos e o título aparecia cortado.
+
+   Em vez de empurrar o conteúdo — 20px a mais num painel que já briga por
+   altura —, a faixa fica transparente e para de capturar clique. O que
+   sobra dela é o botão de abrir a barra lateral, que a gente recoloca
+   dentro do cartão, à esquerda da bandeira. */
+[data-testid="stHeader"] {{
+  background: transparent !important;
+  pointer-events: none;
+}}
+[data-testid="stHeader"] button {{ pointer-events: auto; }}
+/* O cabeçalho é `position: absolute`, então o botão se posiciona em relação
+   ao topo da página: 71px o deixa no meio da faixa de intro, 52px alinhado
+   com a bandeira. */
+[data-testid="stExpandSidebarButton"] {{
+  position: absolute;
+  top: 71px;
+  left: 52px;
+}}
+/* O botão só existe com a barra recolhida — e só então o cartão abre espaço
+   para ele. Com a barra aberta a faixa volta ao recuo normal. */
+.stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .sinan-intro {{
+  padding-left: calc({tokens.PADDING} + 46px);
+}}
+/* Rótulo de seção: separa "Recorte" de "Serviço" sem gastar um cartão. */
+.sinan-barra-secao {{
+  margin: 6px 0 2px;
+  font-family: var(--fonte);
+  font-size: {tokens.TEXTO_XS};
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  opacity: .62;
+}}
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{
+  font-size: {tokens.TEXTO_XS};
+}}
+
 /* Conteúdo recalculando esmaece — mas só se demorar.
 
    O Streamlit marca `data-stale="true"` nos elementos enquanto o script
@@ -365,6 +469,26 @@ def css_layout() -> str:
 @media (prefers-reduced-motion: reduce) {{
   [data-stale] {{ transition: none; }}
 }}
+/* o mapa não esmaece: ele mesmo responde ao clique (contorno e voo), e o
+   esmaecer no meio do clique piscava */
+.st-key-cartao-mapa[data-stale="true"], .st-key-cartao-mapa [data-stale="true"] {{
+  opacity: 1;
+}}
+
+/* Bloco de CSS injetado não ocupa espaço.
+
+   Cada `st.markdown("<style>…")` vira um `stElementContainer` de altura zero,
+   mas o `stVerticalBlock` é flex com `gap`: cada bloco invisível custa 16px.
+   São três antes do título — 48px de nada entre o topo da página e o cartão
+   do cabeçalho, que foi o que a equipe viu como "espaço em branco".
+
+   O seletor exige que o `<style>` seja **filho único** do container de
+   markdown: assim pega bloco de CSS puro e deixa em paz um markdown que
+   tenha conteúdo visível junto. O `<style>` continua valendo escondido —
+   CSS não depende de o elemento estar visível. */
+[data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child) {{
+  display: none;
+}}
 
 /* Respiro da página. O padrão do Streamlit é `96px 80px 160px`, medida de
    página de documento: 144px de nada antes do título e 160px depois do último
@@ -383,30 +507,14 @@ def css_layout() -> str:
   }}
 }}
 
-/* A mãozinha do deck.gl some sobre o fundo branco do mapa.
-
-   O deck escreve `cursor: grab` inline no `#deckgl-wrapper` — mão aberta, que
-   no Windows é branca com um contorno fino e desaparece contra a área vazia do
-   painel. Ficou pior quando o painel passou de 430x460 para 715x530: sobrou
-   muito mais branco em volta da geometria.
-
-   O seletor casa a **string do style inline**, e só nos estados de arrastar
-   (`grab` e `grabbing`). Assim o `pointer` que o deck põe ao passar sobre um
-   polígono continua intacto — é ele que avisa que dá para clicar e entrar no
-   recorte, que é a interação de verdade deste mapa.
-
-   Vale a mesma razão de bloquear o zoom pela roda: arrastar desenquadra um
-   mapa cujo enquadramento é calculado para caber, e sem volta a não ser
-   recarregando. Não é affordance que queiramos anunciar. */
-#deckgl-wrapper[style*="cursor: grab"] {{
-  cursor: default !important;
-}}
-
 /* O `st.columns` é uma linha flex que não quebra. Deixando quebrar, e com um
    mínimo por coluna, recupera-se o comportamento do grid `auto-fit` do
    original — que a troca por colunas reais (necessária para os botões) havia
    custado. */
-[data-testid="stHorizontalBlock"]:has(.kpi-card) {{
+/* o script do botão sol/lua não ocupa lugar: o botão vai pro body */
+.st-key-tema-script {{ display: none; }}
+
+.st-key-faixa-kpis [data-testid="stHorizontalBlock"] {{
   flex-wrap: wrap;
   /* A faixa de KPIs é uma seção, e estava a 16px da linha de baixo — o mesmo
      respiro que separa dois controles irmãos. Com isso os cards encostavam
@@ -415,11 +523,21 @@ def css_layout() -> str:
      a diferença entre os dois que agrupa a faixa. */
   margin-bottom: 32px;
 }}
-[data-testid="stHorizontalBlock"]:has(.kpi-card) > [data-testid="stColumn"] {{
-  /* 150px para os seis caberem lado a lado numa tela de trabalho, e a
+.st-key-faixa-kpis [data-testid="stColumn"] {{
+  /* 150px: quatro por linha cabem já numa tela média; e a
      quebra do `flex-wrap` acima continuar cuidando das estreitas: em telas
-     menores eles viram três e três, depois dois e dois, sem media query. */
+     menores eles viram quatro e três, depois dois e dois, sem media query. */
   min-width: 150px;
+}}
+/* no celular 175 não cabe dois por linha e cada card ocupava a tela inteira */
+@media (max-width: 639px) {{
+  .st-key-faixa-kpis [data-testid="stColumn"] {{
+    min-width: calc(50% - .5rem) !important;
+    flex: 1 1 calc(50% - .5rem) !important;
+  }}
+  .st-key-faixa-kpis [data-testid="stHorizontalBlock"] {{ gap: .5rem !important; margin-bottom: 0; }}
+  /* o markdown do Streamlit tem -16px embaixo: com dois por linha, cada linha subia na de cima */
+  .st-key-faixa-kpis [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
 }}
 
 /* Título de painel — o degrau que faltava entre o título da página e o
@@ -456,7 +574,10 @@ def css_layout() -> str:
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 18px;
-  padding: 12px 18px;
+  /* O mesmo respiro lateral dos outros cartões. Com 18px aqui, a bandeira
+     começava 6px à direita da linha que o acento dos KPIs, os rótulos dos
+     controles e os títulos de seção seguem. */
+  padding: 8px {tokens.PADDING};
   margin-bottom: 6px;
   border-radius: {tokens.RAIO_PAINEL};
   border: var(--borda);
@@ -471,22 +592,31 @@ def css_layout() -> str:
   min-width: 0;
   text-align: center;
 }}
+
 /* A bandeira tem a altura do bloco de texto e cantos discretos. `flex-shrink`
    zero: em janela estreita quem cede é o título, que quebra linha — a
    bandeira espremida vira uma listra azul. */
 .sinan-intro-bandeira {{
-  height: 58px;
+  height: 44px;
   width: auto;
   flex-shrink: 0;
   border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
 }}
+/* Dentro da faixa, sob a marca: ver :func:`faixa_intro`. */
+.sinan-intro-marca-bloco {{
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}}
 .sinan-procedencia {{
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin: 0 4px {tokens.GAP} 0;
+  gap: 6px;
+  margin: 0;
   font-family: var(--fonte);
   font-size: {tokens.TEXTO_XS};
   line-height: 1.35;
@@ -544,6 +674,10 @@ def css_layout() -> str:
    qualquer ajuste futuro do próprio pack de doença. */
 .sinan-intro h1.sinan-intro-titulo {{
   margin: 0;
+  /* `padding` além de `margin`: o Streamlit dá ao `h1` 20px em cima e 16 em
+     baixo, e eram 36px de ar dentro da faixa — mais que a altura da linha de
+     procedência que agora mora aqui. */
+  padding: 0;
   font-family: var(--fonte);
   font-size: {tokens.TEXTO_TITULO};
   font-weight: 900;
@@ -556,22 +690,42 @@ def css_layout() -> str:
   text-wrap: balance;
   color: inherit;
 }}
-/* A marca é texto, não imagem.
+/* No celular o cabeçalho vira duas faixas: bandeira e marca em cima, título
+   embaixo, ocupando a largura inteira.
 
-   Era um JPEG sobre uma placa branca explícita. A placa existia porque JPEG
-   não tem canal alfa: sem ela, o fundo branco do arquivo virava um bloco no
-   tema escuro. Só que a placa resolvia um problema criando outro — um
-   retângulo branco recortado contra a superfície da faixa, visível nos dois
-   temas e mais chamativo que a própria marca.
+   Em três colunas num aparelho de 375px, o título ficava com 77px e quebrava
+   **letra a letra** — dez linhas para "Painel de Monitoramento da Hanseníase
+   de PE" —, e o cartão sozinho comia 334px dos 812 da tela. Empilhado, cabe
+   em duas linhas e o cartão cai para menos da metade.
 
-   Como palavra, a marca não tem fundo para esconder: herda o tema, fica
-   nítida em qualquer tamanho, não pesa no payload e não depende de arquivo
-   presente em disco. As cores saem do próprio logotipo, amostradas do
-   `assets/cenarios_logo_full.jpeg`: azul #0092C3 e o "+" em terracota
-   #CA6F43. */
+   O `order` é o que mantém bandeira e marca lado a lado: sem ele o texto,
+   que vem antes da marca no HTML, empurra a marca para uma terceira faixa
+   só dela.
+
+   Depois da regra do título de propósito: as duas têm a mesma
+   especificidade, e aqui a ordem no arquivo é o desempate. */
+@media (max-width: 639px) {{
+  .sinan-intro {{
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    row-gap: 6px;
+    align-items: center;
+  }}
+  .sinan-intro-bandeira {{ height: 40px; order: 1; }}
+  .sinan-intro .sinan-intro-logo {{ height: 24px; }}
+  .sinan-intro-marca-bloco {{ order: 2; }}
+  .sinan-intro-texto {{
+    grid-column: 1 / -1;
+    order: 3;
+    text-align: left;
+  }}
+  .sinan-intro h1.sinan-intro-titulo {{ text-align: left; }}
+  .sinan-intro-escopo {{ text-align: left; }}
+}}
+
+/* A logo é WebP transparente: sem placa branca no tema escuro. A palavra
+   abaixo só aparece se o arquivo faltar. */
 .sinan-intro-marca {{
-  justify-self: end;
-  align-self: center;
   font-family: var(--fonte);
   /* Degrau da escala, não número solto: `TEXTO_XL` é o mesmo do valor de KPI.
      Escrevi 22px aqui na primeira versão e o `test_nenhum_tamanho_de_fonte_fixo`
@@ -583,6 +737,7 @@ def css_layout() -> str:
   white-space: nowrap;
   color: #0092C3;
 }}
+.sinan-intro-logo {{ height: 30px; width: auto; display: block; }}
 .sinan-intro-marca-mais {{
   color: #CA6F43;
   font-weight: 900;
@@ -651,24 +806,11 @@ def css_layout() -> str:
    de graça, e o pior caso de o mapa mudar de altura é ela encostar na borda
    em vez de sair do lugar. */
 .mapa-legenda {{
-  /* Duas colunas, e não uma.
-     
-     Em coluna única a caixa ficava com 219px de altura e tapava uma faixa de
-     132px do canto inferior direito do mapa — bairros inteiros sumiam atrás
-     dela. Em duas, a altura cai pela metade e a margem negativa menor deixa
-     só a borda superior encostando na moldura, onde não há polígono.
-     
-     A cada item novo a caixa cresce em largura, não em altura, que é a
-     direção onde há folga: o mapa tem 500px de altura e sobra lateral. */
+  /* embaixo do mapa, não por cima, como no tbbrasil */
   display: grid;
-  /* Quantas colunas couberem: com nome e contagem cada item tem ~200px,
-     e numa coluna estreita a segunda coluna vazava para fora da caixa. */
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   align-content: start;
   gap: 5px 18px;
-  /* Abaixo do mapa, e não flutuando sobre ele: em PE o estado ocupa a
-     largura toda e a caixa tapava o litoral sul. Ao lado dela vai a tabela
-     "municípios por classe", como no painel de origem. */
   position: relative;
   width: 100%;
   margin: 8px 0 4px 0;
@@ -677,12 +819,14 @@ def css_layout() -> str:
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   background: color-mix(in srgb, currentColor 5%, Canvas 95%);
   box-shadow: {tokens.SOMBRA_REPOUSO};
-  backdrop-filter: blur(6px);
   font-family: var(--fonte);
   font-size: {tokens.TEXTO_XS};
   color: inherit;
 }}
 .mapa-legenda-titulo {{
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
   grid-column: 1 / -1;
   font-size: {tokens.TEXTO_SM};
   font-weight: 700;
@@ -691,6 +835,29 @@ def css_layout() -> str:
 }}
 .mapa-legenda-item {{ display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }}
 .mapa-legenda-item em {{ font-style: italic; opacity: .8; }}
+.mapa-legenda-item b {{ opacity: .62; font-weight: 600; font-variant-numeric: tabular-nums; }}
+/* trilha e manchete do topo, como no saude */
+.st-key-trilha {{ gap: 6px; margin: 2px 0 0; min-height: 28px; }}
+.st-key-trilha [data-testid="stElementContainer"] {{ width: auto !important; }}
+.st-key-trilha p {{ margin: 0; }}
+.st-key-trilha button {{
+  min-height: 0; padding: 0; font-size: .9rem; font-weight: 600;
+  color: var(--intro-accent, #12346B);
+}}
+.st-key-trilha button:hover {{ text-decoration: underline; }}
+.trilha-sep {{ opacity: .45; font-size: 1rem; padding: 0 2px; }}
+.trilha-atual {{ font-size: .9rem; font-weight: 700; }}
+.manchete {{ font-size: 1.15rem; line-height: 1.5; margin: 2px 0 14px; }}
+.manchete b {{ font-weight: 800; }}
+
+/* frase grande do retrato do bairro, como a aba Município do tbbrasil */
+.frase {{ border-left: 4px solid var(--cor); padding: 4px 0 4px 16px; margin: 6px 0 18px; }}
+.frase-numero {{
+  font-weight: 800; font-size: clamp(2.2rem, 4vw, 3.2rem); line-height: 1;
+  color: var(--cor); font-variant-numeric: tabular-nums;
+}}
+.frase-texto {{ font-weight: 700; font-size: 1.05rem; margin-top: 6px; line-height: 1.35; }}
+.frase-apoio {{ font-size: .9rem; opacity: .8; margin-top: 6px; }}
 .mapa-legenda-item i {{
   width: 14px;
   height: 14px;
@@ -719,17 +886,38 @@ def css_layout() -> str:
 [data-testid="stWidgetLabel"] {{
   margin-bottom: 10px;
 }}
-/* Respiro entre um controle e o próximo na mesma coluna. */
-[data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]),
-[data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has([data-testid="stSelectbox"]) {{
+/* Respiro entre um controle e o próximo na mesma coluna.
+
+   `:not(:last-child)` porque é respiro **entre** controles: no último da
+   coluna a margem não separa nada, e atrapalha. Numa linha alinhada pela
+   base (`vertical_alignment="bottom"`), ela entra na conta da altura e
+   desencontra os controles — era o que punha o rádio "Meses do ano" 14px
+   abaixo do seletor de grau, ao lado dele. */
+[data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:not(:last-child):has([data-testid="stButtonGroup"]),
+[data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:not(:last-child):has([data-testid="stSelectbox"]) {{
   margin-bottom: 14px;
+}}
+
+/* O ícone de ajuda não pode crescer a linha do rótulo.
+
+   Ele vem com 27px numa linha de texto de 22, e os 5px de diferença empurram
+   o controle para baixo: na faixa de controles, os seletores (rótulo sem
+   ícone) começavam em y=363 e as pílulas (rótulo com ícone) em y=368. Cinco
+   pixels numa régua de cinco colunas é o bastante para a linha parecer
+   torta. */
+[data-testid="stWidgetLabel"] [data-testid="stTooltipIcon"] {{
+  height: 1.6em;
+  align-items: center;
 }}
 
 /* --- Abas: pílulas ------------------------------------------------------- */
 [data-testid="stTabs"] [role="tablist"] {{
   gap: 10px;
   border-bottom: none;
-  margin-bottom: 14px;
+  /* Zero, e não 14px: o painel da aba já traz 16px de respiro próprio, e os
+     dois somados davam 30px — o dobro do ritmo de 16px que separa todo o
+     resto da página. */
+  margin-bottom: 0;
 }}
 [data-testid="stTabs"] [data-testid="stTab"] {{
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
@@ -741,7 +929,10 @@ def css_layout() -> str:
 [data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] {{
   border-color: color-mix(in srgb, var(--intro-accent, #12346B) 55%, transparent);
   background: color-mix(in srgb, var(--intro-accent, #12346B) 12%, transparent);
-  color: var(--intro-accent, #12346B);
+  /* Mesma mistura do rótulo de widget, e pelo mesmo motivo: o acento puro
+     dava 1,49:1 no tema escuro. A aba **selecionada** era a ilegível, o que
+     é pior do que parece — é a que diz onde o usuário está. */
+  color: color-mix(in srgb, var(--intro-accent, #12346B) 50%, currentColor);
 }}
 /* O sublinhado que o Streamlit desenha sob a aba ativa sai: com a pílula ele
    vira um segundo indicador de seleção dizendo a mesma coisa, e em cor que
@@ -756,10 +947,54 @@ def css_layout() -> str:
   padding: 5px 16px;
   font-weight: 600;
 }}
+/* No celular a pílula cresce para o dedo.
+
+   Com 32px de altura ela passa no mínimo da WCAG (2.5.8 pede 24, e as linhas
+   têm 11px de folga, 43 de centro a centro) e mesmo assim erra sob o polegar:
+   32px é a medida de um ponteiro, não de uma mão. 44 é o número que a Apple
+   usa e o piso do que se consegue acertar sem olhar.
+
+   Custa 144px na página inteira, 1,7% — medido aplicando a regra na página
+   publicada e desfazendo. Não é o alongamento que eu supus antes de medir.
+
+   O seletor mira `aria-checked` e `aria-pressed`, que são os botões de
+   opção. O ícone de ajuda é um `button` dentro do **mesmo** grupo e não leva
+   nenhum dos dois: esticado, ele viraria uma pílula comprida encostada no
+   rótulo.
+
+   Só no celular. No desktop o ponteiro acerta 32px, e a densidade de lá é
+   escolhida. */
+@media (max-width: 639px) {{
+  [data-testid="stButtonGroup"] button[aria-checked],
+  [data-testid="stButtonGroup"] button[aria-pressed] {{
+    min-height: 44px;
+  }}
+}}
 [data-testid="stButtonGroup"] button[aria-checked="true"],
 [data-testid="stButtonGroup"] button[aria-pressed="true"] {{
   border-color: color-mix(in srgb, var(--intro-accent, #12346B) 55%, transparent) !important;
-  background: color-mix(in srgb, var(--intro-accent, #12346B) 12%, transparent);
+  /* O preenchimento é tingido com `currentColor` — a própria cor do texto,
+     que o Streamlit pinta com o primário **do tema** — e não com
+     `--intro-accent`, que é fixo: tingir com o acento punha laranja sobre
+     azul claro, e sobrescrever a cor do texto derrubava o tema escuro para
+     2,30:1, trocando o laranja claro dele pelo escuro.
+
+     5% e não 12% porque a margem aqui é estreita por natureza: o laranja
+     #C1440A sobre branco puro já é só 5,12:1, então cada ponto de tinta sai
+     do contraste. Com 12% dava 4,33:1; com 5%, 4,77:1. Quem diz que a
+     pílula está selecionada é principalmente a borda, em 55% do acento —
+     o preenchimento só reforça. */
+  background: color-mix(in srgb, currentColor 5%, transparent) !important;
+}}
+
+/* O chip do multiselect é laranja com texto branco escolhido pelo Streamlit.
+   No tema escuro o primário clareia para #ED853A e o branco cai para 2,62:1.
+   `Canvas` é a cor de fundo da página: branca no tema claro (5,12:1 sobre o
+   laranja escuro) e quase preta no escuro (7,15:1 sobre o laranja claro).
+   Não existe cor fixa que passe nos dois laranjas — uma precisa de texto
+   claro e a outra de texto escuro. */
+[data-testid="stMultiSelectTagsContainer"] span {{
+  color: Canvas;
 }}
 
 /* --- Rótulo de widget: pílula, como "Ano: 2023" e "Métrica: Incidência" -- */
@@ -768,9 +1003,24 @@ def css_layout() -> str:
   align-items: center;
   gap: 6px;
   padding: 4px 14px;
+  /* Numa linha só. Em tela estreita "Nível do mapa" quebrava em duas e a
+     coluna inteira descia 23px, desalinhando a faixa de novo — o mesmo
+     defeito que o ícone de ajuda causava, por outro caminho. O corte com
+     reticências é a saída se um dia o rótulo não couber: ele perde letra,
+     mas não desloca o controle. */
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: {tokens.RAIO_PILL};
   background: color-mix(in srgb, var(--intro-accent, #12346B) 11%, transparent);
-  color: var(--intro-accent, #12346B);
+  /* Metade acento, metade cor do texto do tema — o mesmo recurso usado no
+     acento dos KPIs, e pelo mesmo motivo. O acento puro é azul-marinho
+     institucional: no tema claro dá 9,97:1 sobre a pílula, mas no escuro cai
+     para 1,49:1, contra o mínimo de 4,5:1 da WCAG para texto de 14px em
+     negrito. Misturado, fica 12,79:1 no claro e 5,44:1 no escuro. Medido em
+     A conta está em `tests/test_theme.py`. */
+  color: color-mix(in srgb, var(--intro-accent, #12346B) 50%, currentColor);
   font-weight: 700;
   font-size: {tokens.TEXTO_XS};
 }}
@@ -839,8 +1089,8 @@ def css_layout() -> str:
    O seletor é `.st-key-<key>`, a classe que o Streamlit carimba no contêiner
    de um widget com `key`. É o único gancho estável para um botão específico:
    um seletor de `button` pega todos os da página. */
-.st-key-voltar_recife {{ margin: 12px 0 4px; }}
-.st-key-voltar_recife button {{
+.st-key-voltar_pe {{ margin: 12px 0 4px; }}
+.st-key-voltar_pe button {{
   border-radius: {tokens.RAIO_PILL};
   border: 1.5px solid color-mix(in srgb, var(--intro-accent, #12346B) 45%, transparent);
   color: var(--intro-accent, #12346B);
@@ -848,7 +1098,7 @@ def css_layout() -> str:
   padding: 7px 20px;
   box-shadow: {tokens.SOMBRA_REPOUSO};
 }}
-.st-key-voltar_recife button:hover {{
+.st-key-voltar_pe button:hover {{
   background: color-mix(in srgb, var(--intro-accent, #12346B) 10%, transparent);
   border-color: var(--intro-accent, #12346B);
 }}
@@ -863,6 +1113,20 @@ def css_layout() -> str:
 }}
 </style>
 """
+
+
+def manchete(texto_html: str) -> str:
+    """A frase do topo; quem chama já escapou o que veio de dado."""
+    # div e não p: o Streamlit força o tamanho de todo <p> do markdown
+    return f'<div class="manchete">{texto_html}</div>'
+
+
+def frase(numero: str, texto: str, apoio: str | None, cor: str) -> str:
+    """O número grande do retrato do bairro, com a frase e o apoio embaixo."""
+    apoio_html = f'<div class="frase-apoio">{escape(apoio)}</div>' if apoio else ""
+    return (f'<div class="frase" style="--cor:{escape(cor)}">'
+            f'<div class="frase-numero">{escape(numero)}</div>'
+            f'<div class="frase-texto">{escape(texto)}</div>{apoio_html}</div>')
 
 
 def titulo_painel(texto: str, ajuda: str = "") -> str:
@@ -903,19 +1167,41 @@ def _bandeira_data_uri() -> str | None:
     return "data:image/jpeg;base64," + base64.b64encode(dados).decode("ascii")
 
 
-def faixa_intro(titulo: str, *, escopo: str, cor: str) -> str:
+#: a logo oficial, com fundo transparente (sai de `cenarios_logo_full.jpeg`)
+_LOGO = Path(__file__).resolve().parents[2] / "assets" / "cenarios_logo.webp"
+
+
+def _marca_html() -> str:
+    try:
+        dados = base64.b64encode(_LOGO.read_bytes()).decode("ascii")
+    except OSError:
+        # sem o arquivo, a palavra no lugar
+        return ('<span class="sinan-intro-marca">Cenários'
+                '<span class="sinan-intro-marca-mais">+</span></span>')
+    return (f'<img class="sinan-intro-logo" src="data:image/webp;base64,{dados}" '
+            'alt="Cenários+">')
+
+
+def faixa_intro(
+    titulo: str, *, escopo: str, cor: str,
+    procedencia: tuple[str, str] | None = None, ajuda_procedencia: str = "",
+) -> str:
     """Faixa de identificação: bandeira à esquerda, título ao centro, marca à direita.
 
     É a composição do painel de origem, e foi pedida de propósito: a família
     de painéis se reconhece pelo cabeçalho antes de qualquer gráfico. Aqui a
-    bandeira faz sentido — o painel é de Recife e nunca sai de Recife —, ao
+    bandeira faz sentido — o painel é de PE e nunca sai de PE —, ao
     contrário do nacional, onde ela lia como recorte e saiu.
 
     Sem o arquivo da bandeira a faixa degrada para duas colunas, sem ícone
     quebrado: a coluna some e o título continua centrado.
 
-    A marca é **texto**, não imagem — ver o comentário de `.sinan-intro-marca`
-    em :func:`css_layout`. O usuário preferiu a nossa à do painel de origem.
+    A marca é a logo oficial (WebP transparente); sem o arquivo, volta a palavra.
+
+    ``procedencia`` é ``(dados até, processado em)`` e entra **dentro** da
+    faixa, sob a marca. Era um bloco próprio embaixo e custava 32px de altura
+    para duas linhas de 12px — num painel em que o mapa já nascia abaixo da
+    dobra, isso é caro para informação que ninguém lê duas vezes.
     """
     bandeira = _bandeira_data_uri()
     img = (
@@ -931,19 +1217,17 @@ def faixa_intro(titulo: str, *, escopo: str, cor: str) -> str:
         f'<h1 class="sinan-intro-titulo">{escape(titulo)}</h1>'
         f'<div class="sinan-intro-escopo">{escape(escopo)}</div>'
         "</div>"
-        '<span class="sinan-intro-marca">Cenários'
-        '<span class="sinan-intro-marca-mais">+</span></span>'
-        "</div>"
+        '<div class="sinan-intro-marca-bloco">'
+        f"{_marca_html()}"
+        f"{_procedencia_html(procedencia, ajuda_procedencia)}"
+        "</div></div>"
     )
 
 
-def procedencia(dados_ate: str, processado_em: str, *, ajuda: str = "") -> str:
-    """"Dados até … / Processado em …", à direita, sob o cabeçalho.
-
-    É a linha de procedência do painel de origem, e aqui ela vale mais do que
-    lá: a imagem que a outra equipe roda tem os dados dentro, então a única
-    forma de saber se estão desatualizados é esta linha.
-    """
+def _procedencia_html(datas: tuple[str, str] | None, ajuda: str) -> str:
+    if not datas:
+        return ""
+    dados_ate, processado_em = datas
     marcador = (
         f'<span class="sinan-procedencia-ajuda" title="{escape(ajuda)}">i</span>'
         if ajuda
@@ -955,6 +1239,11 @@ def procedencia(dados_ate: str, processado_em: str, *, ajuda: str = "") -> str:
         f"Processado em <b>{escape(processado_em)}</b></div>"
         f"{marcador}</div>"
     )
+
+
+def titulo_barra(texto: str) -> str:
+    """Rótulo de seção da barra lateral — separa recorte de serviço."""
+    return f'<div class="sinan-barra-secao">{escape(texto)}</div>'
 
 
 def painel_vazio(titulo: str, aviso: str, *, mapa: bool = False) -> str:

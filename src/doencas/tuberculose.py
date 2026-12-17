@@ -50,6 +50,14 @@ CORES = {
     "interrupcao_trat_pct": "#B45309",
     "casos_0_14": "#B45309",
     "taxa_det_0_14": "#92400E",
+    # do RecifeTB: cuidado em azul, desfecho bom em verde
+    "tarv_pct": "#1E73BE",
+    "contatos_exam_pct": "#0E7490",
+    "encerramento_oportuno_pct": "#16A34A",
+    "testagem_hiv_pct": "#0E7490",
+    "coinfeccao_pct": "#BE185D",
+    "trm_pct": "#7C3AED",
+    "nao_avaliados_pct": "#6B7280",
 }
 
 ROTULOS = {
@@ -65,26 +73,45 @@ ROTULOS = {
     "taxa_det_0_14": "Taxa de detecção 0–14 (por 100 mil hab.)",
     "hiv_pos_pct": "HIV positivo na testagem (%)",
     "interrupcao_trat_pct": "Interrupção de tratamento (%)",
+    "testagem_hiv_pct": "Testagem para HIV entre os casos novos (%)",
+    "coinfeccao_pct": "Coinfecção TB-HIV entre os casos novos (%)",
+    "tarv_pct": "HIV em uso de TARV (%)",
+    "contatos_exam_pct": "Contatos examinados dos casos novos pulmonares (%)",
+    "encerramento_oportuno_pct": "Casos notificados encerrados oportunamente (%)",
+    "trm_pct": "TRM-TB nos casos novos pulmonares (%)",
+    "nao_avaliados_pct": "Não avaliados: transferência e sem encerramento (%)",
 }
 
-#: Quais KPIs aparecem e em que ordem — os seis da faixa do RecifeTB.
+#: Os cards: os sete do RecifeTB (painel modelo, dez/2026) mais a mortalidade,
+#: que aqui existe por município (SIM). Carga e desfecho em cima, cuidado embaixo.
 LAYOUT_KPI = (
     "incid",
-    "casos",
     "mortalidade",
-    "interrupcao_trat_pct",
-    "hiv_pos_pct",
     "cura_pct",
+    "interrupcao_trat_pct",
+    "encerramento_oportuno_pct",
+    "testagem_hiv_pct",
+    "tarv_pct",
+    "contatos_exam_pct",
 )
 
-#: Fração exibida sob o valor do card. Os dois campos precisam sair da mesma
-#: fonte, ou a conta mostrada não dá a porcentagem mostrada — ver o comentário
-#: de `cura_encerrada` em `kpis.py`.
+#: Fração sob o valor do card, das mesmas contagens que dão a porcentagem.
 FRACAO_KPI = {
-    "cura_pct": ("cura_encerrada", "encerramentos"),
-    "interrupcao_trat_pct": ("interrupcoes", "interrupcao_base"),
-    "hiv_pos_pct": ("hiv_positivos", "hiv_testados"),
+    "cura_pct": ("curas", "desfecho_base"),
+    "interrupcao_trat_pct": ("interrupcoes", "desfecho_base"),
+    "nao_avaliados_pct": ("nao_avaliados", "desfecho_base"),
+    "testagem_hiv_pct": ("hiv_testados", "casos"),
+    "coinfeccao_pct": ("hiv_positivos", "casos"),
+    "trm_pct": ("trm_realizados", "pulmonares"),
+    "tarv_pct": ("tarv", "hiv_positivos"),
+    "contatos_exam_pct": ("contatos_examinados", "contatos_identificados"),
+    "encerramento_oportuno_pct": ("encerrados_oportuno", "notificados"),
 }
+
+#: Só valem até `config.ANO_MAX_DESFECHO`: dependem do caso ter encerrado.
+DEPENDE_DE_DESFECHO = frozenset(
+    {"cura_pct", "interrupcao_trat_pct", "nao_avaliados_pct", "encerramento_oportuno_pct"}
+)
 
 #: Métricas oferecidas no mapa.
 #:
@@ -94,22 +121,23 @@ FRACAO_KPI = {
 #: Proporção é comparável entre lugares de tamanhos diferentes, que é a razão
 #: de existir de um coroplético. A contagem continua no card, com denominador.
 #:
-#: `interrupcao_trat_pct` e `hiv_pos_pct` ficam de fora: vêm do
-#: `sinan_landing`, que o leitor consulta uma geografia por vez — serve para o
-#: card, não para pintar 185 municípios de uma vez.
+#: Todas saem das contagens do Boletim por município (`indicadores.py`).
 METRICAS_MAPA = ("incid", "casos", "mortalidade", "cura_pct")
 
 
 #: Métricas em que uma queda é boa. `cura` fica de fora de propósito.
 BOM_SE_CAI = frozenset(
     {"casos", "obitos", "incid", "mortalidade", "letalidade",
-     "casos_0_14", "taxa_det_0_14", "hiv_pos_pct", "interrupcao_trat_pct"}
+     "casos_0_14", "taxa_det_0_14", "hiv_pos_pct", "interrupcao_trat_pct",
+     "coinfeccao_pct", "nao_avaliados_pct"}
 )
 
 #: Métricas exibidas com casas decimais.
 TAXAS = frozenset(
     {"incid", "mortalidade", "letalidade", "taxa_det_0_14",
-     "hiv_pos_pct", "interrupcao_trat_pct", "cura_pct"}
+     "hiv_pos_pct", "interrupcao_trat_pct", "cura_pct",
+     "testagem_hiv_pct", "coinfeccao_pct", "trm_pct", "nao_avaliados_pct",
+     "tarv_pct", "contatos_exam_pct", "encerramento_oportuno_pct"}
 )
 
 #: Paletas explícitas do mapa, herdadas do original. Quando existem, têm
@@ -196,9 +224,16 @@ ROTULOS_CURTOS = {
     "incid": "Incidência /100 mil",
     "casos": "Casos novos",
     "mortalidade": "Mortalidade /100 mil",
-    "interrupcao_trat_pct": "Interrupção do tratamento",
+    "interrupcao_trat_pct": "Interrupção",
     "hiv_pos_pct": "HIV positivo na testagem",
     "cura_pct": "Cura",
+    "tarv_pct": "HIV em TARV",
+    "contatos_exam_pct": "Contatos examinados",
+    "encerramento_oportuno_pct": "Encerrados no prazo",
+    "testagem_hiv_pct": "Testagem HIV",
+    "coinfeccao_pct": "Coinfecção TB-HIV",
+    "trm_pct": "TRM nos pulmonares",
+    "nao_avaliados_pct": "Não avaliados",
 }
 
 
@@ -218,6 +253,16 @@ ICONES_KPI = {
     "hiv_pos_pct": '<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
     # check em círculo: cura
     "cura_pct": '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+    # tubo de ensaio: testagem
+    "testagem_hiv_pct": '<path d="M9 3h6"/><path d="M10 3v13a2 2 0 0 0 4 0V3"/><path d="M10 11h4"/>',
+    "coinfeccao_pct": '<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+    # comprimido: TARV
+    "tarv_pct": '<rect x="3" y="9" width="18" height="6" rx="3"/><path d="M12 9v6"/>',
+    # duas pessoas: contatos
+    "contatos_exam_pct": '<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M18.5 19a5.5 5.5 0 0 0-3-4.4"/>',
+    # relógio: encerramento no prazo
+    "encerramento_oportuno_pct": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "nao_avaliados_pct": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6"/><path d="M12 17h.01"/>',
 }
 
 
@@ -267,8 +312,6 @@ VARIAVEIS_NUMERICAS: frozenset[str] = frozenset()
 #: - ``MUN_TRANSF``, ``NDUPLIC_N``: controle do sistema.
 #: - ``IN_VINCULA``: rótulos ambíguos ("vinculado"/"não vinculado") sem
 #:   documentação que permita explicar ao usuário o que está sendo contado.
-#: - ``AGRAVDROGA`` e ``AGRAVTABAC``: o RecifeTB as expõe porque tem o
-#:   microdado; a extração agregada do sinan não as traz.
 #: - ``DOENCA_TRA``: em Recife parou de ser preenchida em 2015; no estado
 #:   vale conferir antes de devolver.
 VARIAVEIS: dict[str, dict[str, str]] = {
@@ -289,6 +332,8 @@ VARIAVEIS: dict[str, dict[str, str]] = {
         "AGRAVALCOO": "Agravo: alcoolismo",
         "AGRAVDIABE": "Agravo: diabetes",
         "AGRAVDOENC": "Agravo: doença mental",
+        "AGRAVDROGA": "Agravo: drogas ilícitas",
+        "AGRAVTABAC": "Agravo: tabagismo",
         "AGRAVOUTRA": "Agravo: outro",
     },
     "Clínica e diagnóstico": {
@@ -351,41 +396,50 @@ def grupo_da(codigo: str) -> str:
 #: fórmulas em `src/data/kpis.py` — mudou lá, muda aqui.
 DESCRICOES = {
     "incid": (
-        "Casos novos por 100 mil habitantes, por município de residência. "
-        "Permite comparar lugares de tamanhos diferentes."
+        "Casos novos (caso novo, não sabe e pós-óbito) por 100 mil habitantes, "
+        "por município de residência, do SINAN nacional — a base do Boletim Epidemiológico."
     ),
-    "casos": "Total de casos novos notificados no ano, por município de residência.",
-    "obitos": "Óbitos com a doença como causa básica, vindos do SIM.",
-    "cura": "Encerramentos por cura no ano.",
-    "cura_pct": (
-        "Encerramentos por cura sobre todos os encerramentos — o denominador "
-        "da Tabela 9 do Boletim de TB 2026, o mesmo do card de interrupção. "
-        "Fica ~1,7 ponto acima do que o boletim publica, porque o "
-        "denominador do MS inclui casos sem encerramento preenchido, que o "
-        "dado agregado que recebemos não traz. "
-        "É aproximação de coorte: o tratamento leva cerca de seis meses, "
-        "então parte dos casos de um ano só encerra no seguinte."
-    ),
+    "casos": "Casos novos notificados no ano: caso novo, não sabe e pós-óbito.",
+    "obitos": "Óbitos com tuberculose (A15–A19) como causa básica, do SIM.",
     "pop": "População estimada do recorte.",
     "mortalidade": (
-        "Óbitos por 100 mil habitantes. A fonte é o SIM, não o SINAN — "
-        "`casos_obitos` do dataset de incidência é zero para tuberculose. "
-        "O SIM fecha um ano depois do SINAN: no ano corrente o card fica vazio."
+        "Óbitos por tuberculose (A15–A19, causa básica) por 100 mil habitantes, do SIM. "
+        "O SIM fecha um ano depois do SINAN: no último ano o card fica vazio."
     ),
-    "letalidade": "Óbitos como percentual dos casos: dos que adoeceram, quantos morreram.",
-    "casos_0_14": "Casos novos em menores de 15 anos.",
-    "taxa_det_0_14": "Casos de 0 a 14 anos por 100 mil habitantes dessa faixa.",
-    "hiv_pos_pct": (
-        "Percentual de HIV positivo entre os **testados** — o denominador é "
-        "positivos mais negativos. Quem não fez o teste ou está em andamento "
-        "fica de fora, então isto mede positividade, não cobertura de testagem."
+    "cura_pct": (
+        "Curas sobre os casos novos do ano, sem falência, mudança de esquema e "
+        "TB-DR (acompanhados no Site-TB), como no Boletim. A meta é 85%. "
+        "Ano recente ainda tem caso em tratamento: a cura sobe com o tempo."
     ),
     "interrupcao_trat_pct": (
-        "Percentual de abandono sobre **todos os encerramentos**, incluindo os "
-        "não avaliados. Reproduz a regra do painel em R. Pelo critério do "
-        "Ministério da Saúde — somando abandono primário e tirando os não "
-        "avaliados do denominador — o valor sobe cerca de 4 pontos. "
-        "Ver docs/contrato-dados.md."
+        "Abandono e abandono primário sobre o mesmo denominador da cura. "
+        "A meta do programa é menos de 5%."
+    ),
+    "nao_avaliados_pct": (
+        "Casos novos sem desfecho conhecido: encerrados como transferência ou "
+        "sem encerramento. Quanto maior, menos se pode confiar na cura."
+    ),
+    "testagem_hiv_pct": (
+        "Casos novos que fizeram o exame de HIV (positivo, negativo ou em "
+        "andamento) sobre todos os casos novos. A meta é 100%."
+    ),
+    "coinfeccao_pct": "Casos novos com HIV positivo sobre todos os casos novos.",
+    "trm_pct": (
+        "Casos novos pulmonares que realizaram o teste rápido molecular "
+        "(TRM-TB) sobre todos os casos novos pulmonares."
+    ),
+    "tarv_pct": (
+        "Casos novos com HIV positivo que estavam em uso de antirretroviral, "
+        "sobre o total de casos novos com HIV positivo."
+    ),
+    "contatos_exam_pct": (
+        "Contatos examinados sobre contatos identificados, nos casos novos "
+        "pulmonares. A meta do Ministério é 80%."
+    ),
+    "encerramento_oportuno_pct": (
+        "Casos encerrados no prazo do Caderno de Indicadores do MS: até 9 "
+        "meses do início do tratamento (15 meses na meningoencefálica e na "
+        "osteoarticular). Conta todos os tipos de entrada, não só casos novos."
     ),
 }
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.data import leitura
+from src.data import indicadores, leitura
 from src.data.escopo import Escopo
 from src.doencas import tuberculose as pack
 
@@ -22,8 +22,9 @@ def test_catalogo_nao_tem_codigo_repetido() -> None:
 
 
 def test_catalogo_so_tem_variavel_que_existe_no_dado() -> None:
-    """Rótulo bonito de variável inexistente vira painel vazio em produção."""
-    existentes = set(leitura.dicionario(pack.DOENCA)["variavel"])
+    """Rótulo bonito de variável inexistente vira painel vazio em produção.
+    Desde dez/2026 a tela lê os tópicos extraídos do banco."""
+    existentes = set(indicadores._topicos_bruto()["variavel"])
     faltando = [c for c in pack.variaveis_planas() if c not in existentes]
     assert not faltando, f"variáveis fora do dicionário: {faltando}"
 
@@ -49,15 +50,31 @@ def test_catalogo_exclui_as_numericas() -> None:
 
 @pytest.mark.parametrize("variavel", list(pack.variaveis_planas()))
 def test_toda_variavel_do_catalogo_devolve_algo(variavel: str) -> None:
-    dados = leitura.composicao(Escopo(pack.DOENCA, 2024, "BR"), variavel)
-    assert not dados.empty, f"{variavel} sem dado no Brasil em 2024"
+    dados = indicadores.topicos(2024, variavel)
+    assert not dados.empty, f"{variavel} sem dado em PE em 2024"
     assert list(dados.columns) == ["categoria", "n", "pct", "total"]
     assert (dados["n"] > 0).all()
 
 
 def test_percentual_soma_cem_quando_a_base_permite() -> None:
-    dados = leitura.composicao(Escopo(pack.DOENCA, 2024, "BR"), "SITUA_ENCE")
+    dados = indicadores.topicos(2024, "SITUA_ENCE")
     assert dados["pct"].sum() == pytest.approx(100.0)
+
+
+def test_topicos_contam_os_casos_novos_do_card() -> None:
+    """Mesma base dos cards: cada variável soma os casos novos do ano."""
+    casos = indicadores.do_recorte(2024).casos
+    for variavel in ("SITUA_ENCE", "FORMA", "CS_RACA"):
+        assert indicadores.topicos(2024, variavel)["n"].sum() == casos
+
+
+def test_topicos_em_municipio_pequeno_nao_dao_percentual() -> None:
+    t = indicadores._topicos_bruto()
+    por_mun = t[(t["ano"] == 2024) & (t["variavel"] == "FORMA")].groupby("cod_mun6")["n"].sum()
+    pequeno = por_mun[por_mun < indicadores.MINIMO_PARA_PROPORCAO].index[0]
+    dados = indicadores.topicos(2024, "FORMA", (pequeno,))
+    assert dados["pct"].isna().all()
+    assert (dados["n"] > 0).all()
 
 
 def test_base_pequena_nao_produz_percentual() -> None:

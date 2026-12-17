@@ -9,6 +9,7 @@ via ``read_parquet``, com pushdown do filtro de partição.
 
 from __future__ import annotations
 
+import threading
 from functools import lru_cache
 
 import duckdb
@@ -17,10 +18,24 @@ from . import config
 
 
 @lru_cache(maxsize=1)
-def conectar() -> duckdb.DuckDBPyConnection:
-    """Conexão DuckDB em memória, única por processo."""
+def _base() -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(database=":memory:")
     con.execute("SET enable_progress_bar = false")
+    return con
+
+
+_POR_THREAD = threading.local()
+
+
+def conectar() -> duckdb.DuckDBPyConnection:
+    """Conexão DuckDB em memória, única por processo, com um cursor por thread.
+
+    Duas threads na mesma conexão (o aquecimento e uma sessão) trocam o
+    resultado uma da outra, e o `fetchdf()` volta `None` (VM, 16/dez/2026).
+    """
+    con = getattr(_POR_THREAD, "con", None)
+    if con is None:
+        con = _POR_THREAD.con = _base().cursor()
     return con
 
 

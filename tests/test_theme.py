@@ -89,7 +89,6 @@ def test_escala_tipografica_nao_tem_degrau_morto() -> None:
 
     raiz = Path(__file__).resolve().parents[1] / "src"
     origem = (raiz / "theme" / "componentes.py").read_text(encoding="utf-8")
-    origem += (raiz / "grafico_componente.py").read_text(encoding="utf-8")
 
     # Os degraus são interpolados nas f-strings do CSS, então se procura o
     # nome do token, não o valor em pixels.
